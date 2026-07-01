@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>倒计时</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    color: #fff;
+  }
+
+  .container {
+    text-align: center;
+    padding: 2rem;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+    font-weight: 500;
+    color: rgba(255,255,255,0.7);
+    margin-bottom: 0.5rem;
+    letter-spacing: 0.1em;
+  }
+
+  .event-name {
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 2rem;
+    background: linear-gradient(90deg, #f093fb, #f5576c);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .timer {
+    display: flex;
+    gap: 1.5rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 2.5rem;
+  }
+
+  .time-block {
+    background: rgba(255,255,255,0.06);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 1.5rem 1.2rem;
+    min-width: 100px;
+    transition: transform 0.2s;
+  }
+
+  .time-block:hover {
+    transform: translateY(-4px);
+  }
+
+  .time-number {
+    font-size: 3.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    margin-bottom: 0.5rem;
+  }
+
+  .time-label {
+    font-size: 0.85rem;
+    color: rgba(255,255,255,0.5);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+  }
+
+  .target {
+    font-size: 0.95rem;
+    color: rgba(255,255,255,0.45);
+    margin-bottom: 2rem;
+  }
+
+  .controls {
+    display: flex;
+    gap: 0.8rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    padding: 0.7rem 1.5rem;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px;
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    backdrop-filter: blur(5px);
+  }
+
+  .btn:hover {
+    background: rgba(255,255,255,0.15);
+    border-color: rgba(255,255,255,0.35);
+  }
+
+  .btn.active {
+    background: rgba(243, 156, 18, 0.25);
+    border-color: rgba(243, 156, 18, 0.5);
+  }
+
+  .custom-input {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px;
+    color: #fff;
+    padding: 0.7rem 1rem;
+    font-size: 0.95rem;
+    outline: none;
+    width: 240px;
+    transition: border-color 0.2s;
+  }
+
+  .custom-input:focus {
+    border-color: rgba(243, 156, 18, 0.5);
+  }
+
+  .custom-input::placeholder {
+    color: rgba(255,255,255,0.3);
+  }
+
+  .hidden { display: none; }
+
+  .ended {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #f5576c;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>⏳ 倒计时</h1>
+  <div class="event-name" id="eventName">新年倒计时</div>
+
+  <div class="timer" id="timer">
+    <div class="time-block">
+      <div class="time-number" id="days">00</div>
+      <div class="time-label">天</div>
+    </div>
+    <div class="time-block">
+      <div class="time-number" id="hours">00</div>
+      <div class="time-label">时</div>
+    </div>
+    <div class="time-block">
+      <div class="time-number" id="minutes">00</div>
+      <div class="time-label">分</div>
+    </div>
+    <div class="time-block">
+      <div class="time-number" id="seconds">00</div>
+      <div class="time-label">秒</div>
+    </div>
+  </div>
+
+  <div class="target" id="targetDate"></div>
+
+  <div id="endedMsg" class="ended hidden">🎉 时间到！</div>
+
+  <div class="controls">
+    <button class="btn active" data-preset="newyear">新年</button>
+    <button class="btn" data-preset="spring">春节</button>
+    <button class="btn" data-preset="eofday">今天结束</button>
+    <button class="btn" data-preset="custom">自定义</button>
+  </div>
+
+  <div style="margin-top:1rem;">
+    <input type="datetime-local" class="custom-input hidden" id="customDate" placeholder="选择日期时间">
+  </div>
+</div>
+
+<script>
+const daysEl = document.getElementById('days');
+const hoursEl = document.getElementById('hours');
+const minutesEl = document.getElementById('minutes');
+const secondsEl = document.getElementById('seconds');
+const eventNameEl = document.getElementById('eventName');
+const targetDateEl = document.getElementById('targetDate');
+const endedMsg = document.getElementById('endedMsg');
+const timerEl = document.getElementById('timer');
+const customInput = document.getElementById('customDate');
+const presetBtns = document.querySelectorAll('[data-preset]');
+
+let target = new Date();
+
+function getNextNewYear() {
+  const now = new Date();
+  const ny = new Date(now.getFullYear() + 1, 0, 1);
+  return ny;
+}
+
+function getNextSpring() {
+  const now = new Date();
+  const springs = [
+    new Date(2027, 1, 6),  // 2027-02-06
+    new Date(2028, 0, 26), // 2028-01-26
+    new Date(2029, 1, 13), // 2029-02-13
+  ];
+  for (const s of springs) {
+    if (s > now) return s;
+  }
+  return springs[0];
+}
+
+function getEndOfDay() {
+  const eod = new Date();
+  eod.setHours(23, 59, 59, 999);
+  return eod;
+}
+
+function pad(n) {
+  return String(n).padStart(2, '0');
+}
+
+function update() {
+  const now = new Date();
+  let diff = target - now;
+
+  if (diff <= 0) {
+    timerEl.classList.add('hidden');
+    endedMsg.classList.remove('hidden');
+    daysEl.textContent = '00';
+    hoursEl.textContent = '00';
+    minutesEl.textContent = '00';
+    secondsEl.textContent = '00';
+    return;
+  }
+
+  timerEl.classList.remove('hidden');
+  endedMsg.classList.add('hidden');
+
+  const d = Math.floor(diff / 86400000);
+  diff -= d * 86400000;
+  const h = Math.floor(diff / 3600000);
+  diff -= h * 3600000;
+  const m = Math.floor(diff / 60000);
+  diff -= m * 60000;
+  const s = Math.floor(diff / 1000);
+
+  daysEl.textContent = pad(d);
+  hoursEl.textContent = pad(h);
+  minutesEl.textContent = pad(m);
+  secondsEl.textContent = pad(s);
+}
+
+function setPreset(preset) {
+  presetBtns.forEach(b => b.classList.remove('active'));
+  customInput.classList.add('hidden');
+
+  switch (preset) {
+    case 'newyear':
+      target = getNextNewYear();
+      eventNameEl.textContent = '新年倒计时';
+      document.querySelector('[data-preset="newyear"]').classList.add('active');
+      break;
+    case 'spring':
+      target = getNextSpring();
+      eventNameEl.textContent = '春节倒计时';
+      document.querySelector('[data-preset="spring"]').classList.add('active');
+      break;
+    case 'eofday':
+      target = getEndOfDay();
+      eventNameEl.textContent = '今日倒计时';
+      document.querySelector('[data-preset="eofday"]').classList.add('active');
+      break;
+    case 'custom':
+      document.querySelector('[data-preset="custom"]').classList.add('active');
+      customInput.classList.remove('hidden');
+      customInput.focus();
+      break;
+  }
+
+  targetDateEl.textContent = `目标：${target.getFullYear()}年${pad(target.getMonth()+1)}月${pad(target.getDate())}日 ${pad(target.getHours())}:${pad(target.getMinutes())}`;
+  update();
+}
+
+presetBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    setPreset(btn.dataset.preset);
+  });
+});
+
+customInput.addEventListener('change', () => {
+  if (customInput.value) {
+    target = new Date(customInput.value);
+    eventNameEl.textContent = '自定义倒计时';
+    targetDateEl.textContent = `目标：${target.getFullYear()}年${pad(target.getMonth()+1)}月${pad(target.getDate())}日 ${pad(target.getHours())}:${pad(target.getMinutes())}`;
+    update();
+  }
+});
+
+setPreset('newyear');
+setInterval(update, 1000);
+</script>
+</body>
+</html>
